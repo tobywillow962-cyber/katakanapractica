@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Práctica Katakana - Tobías</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+
+        .perspective { perspective: 1000px; }
+        .preserve-3d { 
+            transform-style: preserve-3d; 
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #18181b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // Iconos SVG internos para evitar errores de librerías
+        const Icons = {
+            Shuffle: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>,
+            RotateCw: () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>,
+            ChevronLeft: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
+            ChevronRight: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
+            BookOpen: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+            Layers: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.1 6.31a2 2 0 0 0 0 3.38L11.17 14a2 2 0 0 0 1.66 0l9.07-4.31a2 2 0 0 0 0-3.38Z"/><path d="m2.1 14.31 9.07 4.31a2 2 0 0 0 1.66 0l9.07-4.31"/><path d="m2.1 10.31 9.07 4.31a2 2 0 0 0 1.66 0l9.07-4.31"/></svg>,
+            ArrowRight: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
+            ScrollText: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 9h1"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>,
+            Languages: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        };
+
+        const KANA_DATA = [
+            { k: 'ア', r: 'a' }, { k: 'イ', r: 'i' }, { k: 'ウ', r: 'u' }, { k: 'エ', r: 'e' }, { k: 'オ', r: 'o' },
+            { k: 'カ', r: 'ka' }, { k: 'キ', r: 'ki' }, { k: 'ク', r: 'ku' }, { k: 'ケ', r: 'ke' }, { k: 'コ', r: 'ko' },
+            { k: 'サ', r: 'sa' }, { k: 'シ', r: 'shi' }, { k: 'ス', r: 'su' }, { k: 'セ', r: 'se' }, { k: 'ソ', r: 'so' },
+            { k: 'タ', r: 'ta' }, { k: 'チ', r: 'chi' }, { k: 'ツ', r: 'tsu' }, { k: 'テ', r: 'te' }, { k: 'ト', r: 'to' },
+            { k: 'ナ', r: 'na' }, { k: 'ニ', r: 'ni' }, { k: 'ヌ', r: 'nu' }, { k: 'ネ', r: 'ne' }, { k: 'ノ', r: 'no' },
+            { k: 'ハ', r: 'ha' }, { k: 'ヒ', r: 'hi' }, { k: 'フ', r: 'fu' }, { k: 'ヘ', r: 'he' }, { k: 'ホ', r: 'ho' }
+        ];
+
+        const COMPLEX_READINGS = [
+            { katakana: 'アーキテクチャ', romaji: 'aakitekucha', meaning: 'Arquitectura', context: 'Tecnología' },
+            { katakana: 'コミュニケーション', romaji: 'komyunikeeshon', meaning: 'Comunicación', context: 'Social' },
+            { katakana: 'イノベーション', romaji: 'inobeeshon', meaning: 'Innovación', context: 'Negocios' },
+            { katakana: 'プログラミング', romaji: 'puroguramingu', meaning: 'Programación', context: 'TI' },
+            { katakana: 'インフラストラクチャ', romaji: 'infurasutorakucha', meaning: 'Infraestructura', context: 'Ingeniería' },
+            { katakana: 'シミュレーション', romaji: 'shimyureeshon', meaning: 'Simulación', context: 'Ciencia' },
+            { katakana: 'オーケストラ', romaji: 'ookesutora', meaning: 'Orquesta', context: 'Música' },
+            { katakana: 'アルゴリズム', romaji: 'arugorizumu', meaning: 'Algoritmo', context: 'Matemáticas' },
+            { katakana: 'エンターテインメント', romaji: 'entaateinmento', meaning: 'Entretenimiento', context: 'Cultura' },
+            { katakana: 'スマートフォン', romaji: 'sumaatofon', meaning: 'Smartphone', context: 'Gadgets' },
+            { katakana: 'ドキュメンテーション', romaji: 'dokyumenteeshon', meaning: 'Documentación', context: 'Administración' },
+            { katakana: 'パフォーマンス', romaji: 'pafoomansu', meaning: 'Rendimiento', context: 'General' }
+        ];
+
+        const BUNKA_LONG_READINGS = [
+            {
+                title: "Presentación Profesional",
+                text: "はじめまして。わたしの なまえは ロベルト です。エンジニア です。スペインの アーキテクチャ と プログラミング を べんきょうしています。どうぞ よろしく おねがいします。",
+                katakanaList: ["ロベルト", "エンジニア", "スペイン", "アーキテクチャ", "プログラミング"],
+                translation: "Mucho gusto. Mi nombre es Roberto. Soy ingeniero. Estoy estudiando arquitectura y programación de España. Un placer conocerle.",
+                difficulty: "Nivel Inicial"
+            },
+            {
+                title: "Tecnología en casa",
+                text: "わたしの へやに パソコン と デジカメ が あります。いつも インターネット で シミュレーション を します。テレビ は ありませんが、ラジオ で クラシック を ききます。",
+                katakanaList: ["パソコン", "デジカメ", "インターネット", "シミュレーション", "テレビ", "ラジオ", "クラシック"],
+                translation: "En mi habitación hay una computadora y una cámara digital. Siempre hago simulaciones en internet. No tengo televisión, pero escucho música clásica en la radio.",
+                difficulty: "Nivel Medio"
+            },
+            {
+                title: "En el Restaurante",
+                text: "レストラン で メニュー を みます。ハンバーグ と サラダ と コーラ を ちゅうもんしました。デザート は アイスクリーム です。サービス が とても いいです。",
+                katakanaList: ["レストラン", "メニュー", "ハンバーグ", "サラダ", "コーラ", "デザート", "アイスクリーム", "サービス"],
+                translation: "Miro el menú en el restaurante. Pedí una hamburguesa, ensalada y Coca-Cola. De postre, helado. El servicio es muy bueno.",
+                difficulty: "Vida Cotidiana"
+            },
+            {
+                title: "Viaje a Tokyo",
+                text: "ホテルの ロビー で チェックイン を します。タクシー で デパート へ いきました。そこで ネクタイ と ジャケット を かいました。プレゼント は チョコレート です。",
+                katakanaList: ["ホテル", "ロビー", "チェックイン", "タクシー", "デパート", "ネクタイ", "ジャケット", "プレゼント", "チョコレート"],
+                translation: "Hago el check-in en el vestíbulo del hotel. Fui a los grandes almacenes en taxi. Allí compré una corbata y una chaqueta. El regalo es chocolate.",
+                difficulty: "Viajes"
+            },
+            {
+                title: "Deportes y Ocio",
+                text: "ジョギング が しゅみ です。テニス や サッカー も すきです。キャンプ で ギター を ひきます。ビデオカメラ で フィルム を とります。",
+                katakanaList: ["ジョギング", "テニス", "サッカー", "キャンプ", "ギター", "ビデオカメラ", "フィルム"],
+                translation: "Correr es mi pasatiempo. También me gusta el tenis y el fútbol. Toco la guitarra en el campamento. Grabo películas con una videocámara.",
+                difficulty: "Hobby"
+            }
+        ];
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('flashcards');
+            const [deck, setDeck] = useState(KANA_DATA);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+            const [readingIndex, setReadingIndex] = useState(0);
+            const [longReadingIndex, setLongReadingIndex] = useState(0);
+            const [showDetails, setShowDetails] = useState(false);
+
+            const nextFlashcard = () => {
+                setIsFlipped(false);
+                setTimeout(() => setCurrentIndex((prev) => (prev + 1) % deck.length), 150);
+            };
+
+            const shuffleDeck = () => {
+                const shuffled = [...KANA_DATA].sort(() => Math.random() - 0.5);
+                setDeck(shuffled);
+                setCurrentIndex(0);
+                setIsFlipped(false);
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    <header className="sticky top-0 z-50 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 p-4">
+                        <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-rose-600 rounded-lg flex items-center justify-center font-black text-xl shadow-lg rotate-3">ト</div>
+                                <div>
+                                    <h1 className="font-bold tracking-tight text-lg leading-none uppercase text-white">KATAKANA PRO</h1>
+                                    <p className="text-[10px] text-zinc-500 font-bold tracking-widest uppercase mt-1">Recursos de Tobías</p>
+                                </div>
+                            </div>
+                            
+                            <nav className="flex bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800 w-full md:w-auto overflow-x-auto">
+                                <button onClick={() => { setActiveTab('flashcards'); setShowDetails(false); }} className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${activeTab === 'flashcards' ? 'bg-rose-600 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}>
+                                    <Icons.Layers /> Flashcards
+                                </button>
+                                <button onClick={() => { setActiveTab('readings'); setShowDetails(false); }} className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${activeTab === 'readings' ? 'bg-rose-600 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}>
+                                    <Icons.BookOpen /> Vocabulario
+                                </button>
+                                <button onClick={() => { setActiveTab('long-readings'); setShowDetails(false); }} className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${activeTab === 'long-readings' ? 'bg-rose-600 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}>
+                                    <Icons.ScrollText /> Lecturas
+                                </button>
+                            </nav>
+                        </div>
+                    </header>
+
+                    <main className="max-w-6xl mx-auto p-6 md:pt-16">
+                        {activeTab === 'flashcards' && (
+                            <div className="flex flex-col items-center animate-fade-in-up">
+                                <div className="w-full max-w-sm aspect-[4/5] perspective mb-12">
+                                    <div className={`relative w-full h-full preserve-3d cursor-pointer ${isFlipped ? 'rotate-y-180' : ''}`} onClick={() => setIsFlipped(!isFlipped)}>
+                                        <div className="absolute inset-0 backface-hidden bg-zinc-900 border-2 border-zinc-800 rounded-[40px] flex flex-col items-center justify-center shadow-2xl">
+                                            <span className="text-zinc-700 text-xs uppercase tracking-[0.3em] absolute top-12 font-black">Katakana</span>
+                                            <span className="text-[12rem] font-bold text-white leading-none">{deck[currentIndex].k}</span>
+                                            <div className="absolute bottom-12 px-6 py-2 bg-zinc-800 rounded-full flex items-center gap-2 text-zinc-500 text-[10px] font-bold uppercase tracking-wider">
+                                                <Icons.RotateCw /> Toca para ver romaji
+                                            </div>
+                                        </div>
+                                        <div className="absolute inset-0 backface-hidden rotate-y-180 bg-rose-600 border-2 border-rose-500 rounded-[40px] flex flex-col items-center justify-center shadow-2xl">
+                                            <span className="text-rose-200/50 text-xs uppercase tracking-[0.3em] absolute top-12 font-black">Lectura</span>
+                                            <span className="text-[12rem] font-black italic text-white leading-none">{deck[currentIndex].r}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-6">
+                                    <button onClick={shuffleDeck} className="p-5 bg-zinc-900 rounded-3xl hover:bg-zinc-800 transition-all border border-zinc-800 text-zinc-400 hover:text-white shadow-xl">
+                                        <Icons.Shuffle />
+                                    </button>
+                                    <button onClick={nextFlashcard} className="px-14 py-5 bg-rose-600 rounded-3xl hover:bg-rose-500 transition-all font-black text-sm uppercase tracking-widest flex items-center gap-4 shadow-xl text-white">
+                                        Siguiente <Icons.ArrowRight />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'readings' && (
+                            <div className="grid md:grid-cols-3 gap-8 animate-fade-in-up">
+                                <div className="md:col-span-2 bg-zinc-900 border border-zinc-800 rounded-[40px] p-10 md:p-20 flex flex-col justify-center items-center text-center relative overflow-hidden shadow-2xl min-h-[500px]">
+                                    <span className="text-rose-500 font-black text-xs mb-6 uppercase tracking-[0.4em] bg-rose-500/10 px-4 py-1.5 rounded-full border border-rose-500/20">
+                                        {COMPLEX_READINGS[readingIndex].context}
+                                    </span>
+                                    <h2 className="text-4xl md:text-6xl font-black mb-12 text-white tracking-tight break-all">
+                                        {COMPLEX_READINGS[readingIndex].katakana}
+                                    </h2>
+                                    <div className="min-h-[160px] flex flex-col items-center justify-center w-full">
+                                        {showDetails ? (
+                                            <div className="space-y-6 animate-fade-in-up">
+                                                <div className="text-4xl font-black text-rose-500 italic uppercase">{COMPLEX_READINGS[readingIndex].romaji}</div>
+                                                <div className="bg-zinc-800/80 p-6 rounded-3xl border border-zinc-700/50 shadow-inner">
+                                                    <p className="text-zinc-100 text-xl font-medium">{COMPLEX_READINGS[readingIndex].meaning}</p>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <button onClick={() => setShowDetails(true)} className="bg-white text-black px-12 py-5 rounded-[24px] font-black text-xs uppercase tracking-[0.2em] shadow-2xl hover:scale-105 transition-transform">
+                                                Mostrar significado
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="mt-16 flex gap-4 w-full max-w-sm">
+                                        <button onClick={() => { setShowDetails(false); setReadingIndex(prev => (prev === 0 ? COMPLEX_READINGS.length - 1 : prev - 1)); }} className="flex-1 bg-zinc-800 p-5 rounded-2xl hover:bg-zinc-700 transition-all text-zinc-400 hover:text-white flex justify-center">
+                                            <Icons.ChevronLeft />
+                                        </button>
+                                        <button onClick={() => { setShowDetails(false); setReadingIndex(prev => (prev + 1) % COMPLEX_READINGS.length); }} className="flex-1 bg-zinc-800 p-5 rounded-2xl hover:bg-zinc-700 transition-all text-zinc-400 hover:text-white flex justify-center">
+                                            <Icons.ChevronRight />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="bg-zinc-900/50 border border-zinc-800 rounded-[40px] p-8 flex flex-col h-[600px] shadow-xl">
+                                    <h3 className="text-zinc-500 font-black text-[10px] uppercase tracking-widest mb-6 flex items-center gap-2">
+                                        <Icons.Languages /> Glosario técnico
+                                    </h3>
+                                    <div className="space-y-3 overflow-y-auto pr-2 flex-1">
+                                        {COMPLEX_READINGS.map((item, idx) => (
+                                            <button key={idx} onClick={() => { setReadingIndex(idx); setShowDetails(false); }} className={`w-full text-left p-5 rounded-2xl border transition-all duration-300 ${idx === readingIndex ? 'bg-rose-600 border-rose-500 shadow-lg' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-700'}`}>
+                                                <div className={`font-bold text-lg ${idx === readingIndex ? 'text-white' : 'text-zinc-200'}`}>{item.katakana}</div>
+                                                <div className={`text-[10px] uppercase font-bold tracking-widest mt-1 ${idx === readingIndex ? 'text-rose-200' : 'text-zinc-500'}`}>{item.romaji}</div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'long-readings' && (
+                            <div className="grid md:grid-cols-12 gap-8 animate-fade-in-up">
+                                <div className="md:col-span-4 space-y-4">
+                                    <h3 className="text-zinc-500 font-black text-[10px] uppercase tracking-widest px-4 mb-4">Bibliotecas de Texto</h3>
+                                    {BUNKA_LONG_READINGS.map((reading, idx) => (
+                                        <button key={idx} onClick={() => { setLongReadingIndex(idx); setShowDetails(false); }} className={`w-full text-left p-6 rounded-3xl border transition-all relative overflow-hidden ${idx === longReadingIndex ? 'bg-zinc-900 border-rose-500 ring-1 ring-rose-500/50 shadow-2xl' : 'bg-zinc-900/50 border-zinc-800 hover:border-zinc-700'}`}>
+                                            <div className={`text-[10px] mb-2 font-black uppercase tracking-widest ${idx === longReadingIndex ? 'text-rose-500' : 'text-zinc-600'}`}>
+                                                {reading.difficulty}
+                                            </div>
+                                            <div className={`font-bold text-lg mb-1 ${idx === longReadingIndex ? 'text-white' : 'text-zinc-400'}`}>{reading.title}</div>
+                                            {idx === longReadingIndex && <div className="absolute right-0 top-0 bottom-0 w-1.5 bg-rose-600" />}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="md:col-span-8">
+                                    <div className="bg-zinc-900 border border-zinc-800 rounded-[40px] p-8 md:p-14 min-h-[600px] flex flex-col shadow-2xl">
+                                        <div className="flex flex-wrap gap-2 mb-10">
+                                            {BUNKA_LONG_READINGS[longReadingIndex].katakanaList.map((word, i) => (
+                                                <span key={i} className="px-3 py-1 bg-rose-500/10 text-rose-500 rounded-lg text-[11px] font-bold border border-rose-500/20">{word}</span>
+                                            ))}
+                                        </div>
+                                        <div className="flex-1">
+                                            <h4 className="text-zinc-500 text-xs uppercase font-black tracking-[0.3em] mb-8 border-b border-zinc-800 pb-4">Texto de Inmersión</h4>
+                                            <p className="text-3xl md:text-4xl lg:text-5xl font-medium leading-[1.8] text-zinc-100 tracking-wide">
+                                                {BUNKA_LONG_READINGS[longReadingIndex].text.split(/([ア-ンー]+)/).map((part, i) => {
+                                                    const isKatakana = /[ア-ンー]+/.test(part);
+                                                    return isKatakana ? <span key={i} className="text-rose-500 font-bold bg-rose-500/5 px-1 rounded">{part}</span> : <span key={i} className="text-zinc-400/80">{part}</span>;
+                                                })}
+                                            </p>
+                                        </div>
+                                        <div className="mt-12 pt-10 border-t border-zinc-800/80">
+                                            {showDetails ? (
+                                                <div className="animate-fade-in-up">
+                                                    <p className="text-zinc-500 font-black text-[10px] uppercase tracking-widest mb-4">Significado en español</p>
+                                                    <p className="text-zinc-300 italic text-xl leading-relaxed max-w-2xl">{BUNKA_LONG_READINGS[longReadingIndex].translation}</p>
+                                                </div>
+                                            ) : (
+                                                <button onClick={() => setShowDetails(true)} className="flex items-center gap-3 text-rose-500 hover:text-rose-400 font-black text-xs uppercase tracking-widest transition-all group">
+                                                    <Icons.ChevronRight /> Ver traducción
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                    
+                    <footer className="max-w-6xl mx-auto px-6 mt-12 text-center opacity-40 hover:opacity-100 transition-opacity">
+                        <div className="w-full h-px bg-zinc-900 mb-8" />
+                        <p className="text-zinc-700 text-[10px] uppercase font-black tracking-[0.5em]">TUTORIAL KATAKANA • TOBÍAS • MMXXVI</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
